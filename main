@@ -1,0 +1,99 @@
+#include <SoftwareSerial.h>
+#include <string.h>
+
+SoftwareSerial gsm(9, 10); // RX, TX
+
+#define RELAY1 7
+#define RELAY2 6
+
+char message[200];
+int index = 0;
+
+const char password[] = "1234";
+
+void setup() {
+    pinMode(RELAY1, OUTPUT);
+    pinMode(RELAY2, OUTPUT);
+
+    digitalWrite(RELAY1, HIGH);
+    digitalWrite(RELAY2, HIGH);
+
+    Serial.begin(9600);
+    gsm.begin(9600);
+
+    delay(1000);
+
+    gsm.println("AT");
+    delay(1000);
+
+    gsm.println("AT+CMGF=1");
+    delay(1000);
+
+    gsm.println("AT+CNMI=2,2,0,0,0");
+    delay(1000);
+}
+
+void loop() {
+    while (gsm.available()) {
+        char c = gsm.read();
+
+        if (index < sizeof(message) - 1) {
+            message[index++] = c;
+        }
+
+        if (c == '\n') {
+            message[index] = '\0';
+
+            Serial.println(message);
+            processMessage(message);
+
+            index = 0;
+        }
+    }
+}
+
+void processMessage(char *msg) {
+
+    if (strstr(msg, password) == NULL) {
+        sendSMS("Unauthorized Access");
+        return;
+    }
+
+    if (strstr(msg, "ON1")) {
+        digitalWrite(RELAY1, LOW);
+        sendSMS("Device 1 ON");
+    }
+
+    else if (strstr(msg, "OFF1")) {
+        digitalWrite(RELAY1, HIGH);
+        sendSMS("Device 1 OFF");
+    }
+
+    else if (strstr(msg, "ON2")) {
+        digitalWrite(RELAY2, LOW);
+        sendSMS("Device 2 ON");
+    }
+
+    else if (strstr(msg, "OFF2")) {
+        digitalWrite(RELAY2, HIGH);
+        sendSMS("Device 2 OFF");
+    }
+
+    else {
+        sendSMS("Invalid Command");
+    }
+}
+
+void sendSMS(const char *text) {
+    gsm.println("AT+CMGF=1");
+    delay(1000);
+
+    gsm.println("AT+CMGS=\"+91XXXXXXXXXX\"");
+    delay(1000);
+
+    gsm.print(text);
+    delay(1000);
+
+    gsm.write(26);
+    delay(3000);
+}
